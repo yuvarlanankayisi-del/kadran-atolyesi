@@ -196,6 +196,7 @@ button:focus-visible, input:focus-visible, .filebtn:focus-within { outline: 2px 
             <button type="button" class="chip" data-hand="thin">İnce</button>
             <button type="button" class="chip" data-hand="bold">Kalın</button>
             <button type="button" class="chip" data-hand="sword">Kılıç</button>
+            <button type="button" class="chip" data-hand="diver">Dalgıç</button>
             <button type="button" class="chip" data-hand="custom">Resim</button>
           </div>
         </div>
@@ -220,6 +221,11 @@ button:focus-visible, input:focus-visible, .filebtn:focus-within { outline: 2px 
           </div>
           <p class="note">Hizalama görünümünde ibre 12'yi gösterir. Kırmızı artı, ibrenin döndüğü merkezdir: resmi önizlemede sürükleyerek artının üstüne getir.</p>
           <label class="toggle"><input type="checkbox" id="knockWhite" checked>Beyaz arka planı sil</label>
+        </div>
+        <div class="group" id="edgeGroup" hidden>
+          <h3>Çerçeve rengi</h3>
+          <div class="colors" id="edgeColors"></div>
+          <p class="note">Dalgıç ibrelerinin dış çizgisi. Koyu zeminde açık bir renk seçersen çerçeve daha iyi görünür; iç dolgu İbre rengidir.</p>
         </div>
         <div class="group">
           <h3>İbre rengi</h3>
@@ -510,7 +516,7 @@ button:focus-visible, input:focus-visible, .filebtn:focus-within { outline: 2px 
     font: 'bebas', tcolor: '#ffffff', hcolor: null, tsize: 140, tpos: 0, shadow: true,
     scolor: '#c9d3e3', showDate: true, showBatt: true, ssize: 32, name: 'Gece Mavisi',
     type: 'digital', dial: 'ticks', hand: 'thin', seconds: true, seccolor: '#ff5a3c', ring: 100,
-    showSteps: false, mini: false, minipos: 'bottom', msize: 52, knockWhite: true,
+    dedge: '#111111', showSteps: false, mini: false, minipos: 'bottom', msize: 52, knockWhite: true,
     pos: {}, hc: { 8: defHand(), 16: defHand() }
   };
   try { var saved = JSON.parse(localStorage.getItem('kadran-ayar') || 'null'); if (saved) Object.assign(st, saved); } catch (e) {}
@@ -711,6 +717,7 @@ button:focus-visible, input:focus-visible, .filebtn:focus-within { outline: 2px 
     var sec = kind === 0x18;
     if (!sec && st.hand === 'custom') { var src = preparedHand(kind); if (src) return drawCustomHand(kind, src, aod); }
     var style = st.hand === 'custom' ? 'thin' : st.hand;
+    if (style === 'diver') return drawDiverHand(kind, color, aod);
     var spec = sec ? [3, 196, 44] : HANDS[style][kind];
     var k = ringR() / 222;
     var wdt = spec[0], len = Math.round(spec[1] * k), tail = Math.round(spec[2] * k), pad = 8;
@@ -738,6 +745,36 @@ button:focus-visible, input:focus-visible, .filebtn:focus-within { outline: 2px 
     }
     return { canvas: c, px: cw / 2, py: R };
   }
+  // Dalgic ibreleri (NH35 tarzi): koyu cerceve, renkli dolgu, donme noktasinda halka
+  function drawDiverHand(kind, color, aod) {
+    var k = ringR() / 222, sec = kind === 0x18, edge = st.dedge || '#111111';
+    var len = Math.round((sec ? 196 : kind === 0x08 ? 112 : 176) * k), pad = 8;
+    var tail = sec ? Math.round(46 * k) : 0, half = sec ? 10 : kind === 0x08 ? 11 : 9, rr = kind === 0x08 ? 17 : 15;
+    var below = sec ? tail + 10 : rr + 2, R = Math.max(len, below) + pad, cw = Math.ceil((Math.max(half, sec ? 10 : rr) + pad) * 2 / 2) * 2;
+    var c0 = mk(cw, R * 2), g = c0.getContext('2d');
+    g.translate(cw / 2, R); g.lineJoin = 'round';
+    if (sec) {
+      var ab = -len * 0.8, at = -len * 0.96;
+      g.fillStyle = color; g.fillRect(-1.5, ab, 3, tail - ab);
+      g.fillRect(-0.8, at, 1.6, -len - at);
+      g.beginPath(); g.moveTo(-7, ab); g.lineTo(7, ab); g.lineTo(0, at); g.closePath();
+      g.fill(); g.lineWidth = 1.6; g.strokeStyle = edge; g.stroke();
+      g.beginPath(); g.arc(0, tail - 5, 6.5, 0, Math.PI * 2); g.lineWidth = 3; g.strokeStyle = color; g.stroke();
+    } else {
+      var tipL = Math.max(18, len * 0.14), top = -(len - tipL), e = 3.4;
+      g.fillStyle = edge;
+      g.beginPath(); g.moveTo(-half, -rr * 0.5); g.lineTo(-half, top); g.lineTo(0, -len); g.lineTo(half, top); g.lineTo(half, -rr * 0.5); g.closePath(); g.fill();
+      g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.fill();
+      g.fillStyle = color;
+      g.beginPath(); g.moveTo(-(half - e), -(rr + 4)); g.lineTo(-(half - e), top + 1); g.lineTo(0, -len + e * 2.4); g.lineTo(half - e, top + 1); g.lineTo(half - e, -(rr + 4)); g.closePath(); g.fill();
+      g.globalCompositeOperation = 'destination-out';
+      g.beginPath(); g.arc(0, 0, rr - 4.5, 0, Math.PI * 2); g.fill();
+    }
+    var c = mk(cw, R * 2), g2 = c.getContext('2d');
+    if (st.shadow && !aod) { g2.shadowColor = 'rgba(0,0,0,.45)'; g2.shadowBlur = 5; }
+    g2.drawImage(c0, 0, 0);
+    return { canvas: c, px: cw / 2, py: R };
+  }
   function drawCap(color, accent) {
     var c = mk(26, 26), g = c.getContext('2d');
     g.fillStyle = color; g.beginPath(); g.arc(13, 13, 10, 0, Math.PI * 2); g.fill();
@@ -749,6 +786,12 @@ button:focus-visible, input:focus-visible, .filebtn:focus-within { outline: 2px 
     var list = [[0x08, drawHand(0x08, col, aod)], [0x10, drawHand(0x10, col, aod)]];
     if (st.seconds && !aod) list.push([0x18, drawHand(0x18, st.seccolor)]);
     var capAccent = st.seconds && !aod ? st.seccolor : (aod ? '#000' : 'rgba(0,0,0,.6)');
+    if (st.hand === 'diver') {
+      var dc = mk(26, 26), dg = dc.getContext('2d');
+      dg.fillStyle = st.dedge || '#111111'; dg.beginPath(); dg.arc(13, 13, 5.5, 0, Math.PI * 2); dg.fill();
+      dg.fillStyle = st.seconds && !aod ? st.seccolor : col; dg.beginPath(); dg.arc(13, 13, 2.2, 0, Math.PI * 2); dg.fill();
+      return { hands: list, cap: dc };
+    }
     return { hands: list, cap: drawCap(col, capAccent) };
   }
   function drawHandsAt(g, set, h, m, s) {
@@ -1014,7 +1057,7 @@ button:focus-visible, input:focus-visible, .filebtn:focus-within { outline: 2px 
       }
       var blob = zip([{ name: file + '.bin', data: bin }, { name: 'OKU.txt', data: new TextEncoder().encode(guide) }]);
       var dl = await window.claude.use('downloads');
-      if (!dl) { setStatus('Bu bağlantıda dosya indirme açık değil. Kadran Atölyesi\'nin site sürümünü kullan.', 'err'); return; }
+      if (!dl) { setStatus('Bu bağlantıda dosya indirme açık değil. Kadran Atölyesi uygulamasını (APK) kullan: github.com/yuvarlanankayisi-del/kadran-atolyesi', 'err'); return; }
       await dl.save({ filename: file + '-S1Active.zip', data: blob });
       setStatus('Hazır: ' + file + '.bin (' + mb + ') indirildi.', 'ok');
     } catch (e) {
@@ -1063,6 +1106,7 @@ button:focus-visible, input:focus-visible, .filebtn:focus-within { outline: 2px 
   pressGroup('[data-font]', 'data-font', st.font);
   swatches('timeColors', TIME_COLORS, 'tcolor');
   swatches('handColors', TIME_COLORS, 'hcolor');
+  swatches('edgeColors', ['#111111', '#ffffff', '#9aa4b5', '#c9a227'], 'dedge');
   swatches('subColors', SUB_COLORS, 'scolor');
   swatches('secColors', SEC_COLORS, 'seccolor');
 
@@ -1118,6 +1162,7 @@ button:focus-visible, input:focus-visible, .filebtn:focus-within { outline: 2px 
     // ibreler
     pressGroup('[data-hand]', 'data-hand', st.hand);
     $('customHandBox').hidden = st.hand !== 'custom';
+    $('edgeGroup').hidden = st.hand !== 'diver';
     $('handColorNote').hidden = st.hand !== 'custom';
     pressGroup('[data-edit]', 'data-edit', editHand);
     pressGroup('[data-hview]', 'data-hview', hview);
