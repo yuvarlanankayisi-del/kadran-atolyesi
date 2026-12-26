@@ -603,11 +603,15 @@ button:focus-visible, input:focus-visible, .filebtn:focus-within { outline: 2px 
       var r = wdt / 2;
       g.beginPath();
       g.moveTo(-r, tail - r); g.lineTo(-r, -len + r); g.arc(0, -len + r, r, Math.PI, 0);
-      g.lineTo(r, tail - r); g.arc(0, tail - r, r, 0, Math.PI); g.closePath(); g.fill();
+      g.lineTo(r, tail - r); g.arc(0, tail - r, r, 0, Math.PI); g.closePath();
       if (style === 'bold') {
-        g.shadowColor = 'transparent'; g.fillStyle = 'rgba(0,0,0,.35)';
-        g.fillRect(-r * 0.35, -len + r * 3, r * 0.7, len * 0.55);
-      }
+        // Kalin ibre: sadece kenar cizgisi, ic bos; ortadaki koyu bolum daha genis ve bos
+        g.shadowColor = 'transparent'; g.lineJoin = 'round'; g.lineWidth = r * 0.55; g.strokeStyle = color; g.stroke();
+        g.globalCompositeOperation = 'destination-out';
+        g.fillStyle = '#000'; g.fillRect(-r * 0.2, -len + r * 2.6, r * 0.4, len * 0.7);
+        g.globalCompositeOperation = 'source-over';
+        g.strokeStyle = color; g.lineWidth = 1.2; g.strokeRect(-r * 0.6, -len + r * 2.2, r * 1.2, len * 0.78);
+      } else { g.fill(); }
     }
     return { canvas: c, px: cw / 2, py: R };
   }
